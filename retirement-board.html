@@ -128,6 +128,7 @@ table{font-size:15px}td{font-weight:500}thead th{font-size:13.5px}
   <div class="bg-ocean-800 text-white rounded-2xl px-4 py-3 flex justify-between items-center"><b class="text-sm">⚙️ 退休參數設定</b><span class="text-[11px] text-amber-300">改了立即重算・自動同步</span></div>
   <div class="box" style="background:#fffbeb;border-color:#fde68a"><h3>幣值基準</h3><p class="text-sm">參數裡的「今日價值」＝ <b id="baseY">2026</b> 年的錢 <span class="q" data-gk="幣值基準年">?</span></p><div class="bar"><button class="btn" id="rebase" type="button">換到 2027 年幣值</button></div><p class="note mt-1" id="rebaseMsg">每年 12/31 檢視完按一次（按兩下確認）。</p></div>
   <div class="box"><h3>目前位置</h3>
+    <label class="f"><span>生日<em>例：1980/1/1</em></span><input type="text" data-k="birth" placeholder="年/月/日"></label>
     <label class="f"><span>快照日期</span><input type="text" data-k="snapDate"></label>
     <label class="f"><span>目前淨資產（萬）<em>扣掉質押借款</em></span><input type="number" step="1" data-k="snapNet"></label>
     <label class="f"><span>今天日期<em>留空＝自動</em></span><input type="text" data-k="today" placeholder="自動"></label></div>
@@ -304,13 +305,13 @@ table{font-size:15px}td{font-weight:500}thead th{font-size:13.5px}
 <script>
 {
 const FB_DEFAULT='https://invest-23f8e-default-rtdb.firebaseio.com';
-const DEF_P={snapDate:'2026/11/25',snapNet:2303,s1:160,s2:120,s3:80,inf:2,ret:5.5,penAdj:0,retireYear:2033,lump:383.7,pension:28001,mort:35,mortEnd:2035,
-moat:300,ltcFund:200,ltcStart:2055,ltcCost:30,dca0:1,dca:1.5,exp:40,salary:110,cap:5,capAge:65,ref2:4,ref3:3,endAge:100,leftAt100:500,today:'',baseYear:2026,view:'nom',mode:'fixed',autoFrom:76,pctStart:'sg',pctCustom:3000,careAmt:0,careFrom:2033,careTo:2040,minSpend:40,happy:1.2,xExp:50,xGift:30,xChar:20,gHi:1.5,gMid:1,gLo:0.75,gFl:0.5};
-const DEF_ITEMS=[{name:'換車',amt:150,year:2030},{name:'出國度假',amt:150,year:2034},{name:'老屋修繕',amt:200,year:2035},{name:'長輩後事',amt:100,year:2040}];
+const DEF_P={snapDate:'2026/1/1',snapNet:1000,s1:100,s2:80,s3:60,inf:2,ret:5,penAdj:0,retireYear:2035,lump:0,pension:0,mort:0,mortEnd:2030,
+moat:100,ltcFund:100,ltcStart:2060,ltcCost:20,dca0:1,dca:1,exp:20,salary:60,cap:5,capAge:65,ref2:4,ref3:3,endAge:100,leftAt100:0,today:'',baseYear:2026,view:'nom',mode:'fixed',autoFrom:76,pctStart:'sg',pctCustom:3000,careAmt:0,careFrom:2035,careTo:2040,minSpend:30,happy:1.2,xExp:50,xGift:30,xChar:20,gHi:1.5,gMid:1,gLo:0.75,gFl:0.5,birth:''};  // 範本數字；你自己的數字登入後從雲端載入
+const DEF_ITEMS=[{name:'換車',amt:100,year:2032},{name:'旅行',amt:50,year:2036}];
 const DEF_T={
-route:'路線 V：703 導師（115/8～118/7）→ 專任一年（118/8～119/7）→ 第二屆導師（119/8～122/7）→ 122/7/31（58 歲）和第二屆學生一起畢業退休。\n決策點：2029 春天申請專任；2030 春天決定接不接第二屆。\n安全閥（每年 3 月）：健檢紅燈／班級讓我撐不住／爸媽照護需要大量時間 → 當年 7/31 退休（最早 120/8/1）。',
+route:'',
 dwz:'錢是把時間、健康換成體驗的工具，目標是終點時財富接近歸零、回憶滿載。\n超過愉快線的錢就是「死前用不到的錢」，拿去體驗、給爸媽和朋友。\n體力不會等市場回來：跌破地板線也不把體驗金歸零。',
-accounts:'兼領月退：一次金全數投入股市，月退每月抵生活費。\n生活帳戶（薪水／月退）：日常、房貸、爸媽照護。\n體驗帳戶：每年 1 月從投資帳戶賣 0050 撥入，不存只花，結餘最多滾一年。\n投資帳戶：守住地板線、供應體驗帳戶。\n58～65 歲提領率硬性 ≤ 上限；66 歲以後的參考值不硬守。',
+accounts:'',
 assume:'花費、一次性支出、長照、護城河都用今日價值，從 2026 年起算通膨。\n月退保守假設不調整。\n報酬率退休前後相同。\n退休前生活費與房貸由薪水支付，不動用投資帳戶。',
 sop:'1. 算帳：12/31 App 淨資產 vs 建議線，記到「年度紀錄」。\n2. 分區：看落在哪兩條線之間。\n3. 決策：依護欄決定明年體驗金倍數；超過愉快線的部分照比例分配。\n4. 預留：退休後 12 月先預留隔年要提領的錢。\n5. 記錄：寫下今年的花費去向與心得。\n6. 換年度：按左側「換到新年度幣值」，今日價值換成新的一年。',memo:''};
 const KEY='retire-panel-state';
@@ -419,7 +420,8 @@ async function pull(force){
 
 
 // ---------- execution helpers ----------
-const BIRTH=new Date(1975,2,22);
+const BD=()=>{const d=(typeof pd==='function')?pd(S.p.birth):null;return d&&d.getFullYear()>1900?d:null;};
+const BY=()=>{const d=BD();return d?d.getFullYear():1980;};
 const normD=s=>String(s??'').replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)).trim();
 const pd=s=>{const t=normD(s);let m=t.match(/(\d{2,4})\D+(\d{1,2})(?:\D+(\d{1,2}))?/);if(!m){const k=t.match(/^(\d{4})(\d{2})(\d{2})$/);if(k)m=[0,k[1],k[2],k[3]];}if(!m)return null;let y=+m[1];if(y<1000)y+=1911;return new Date(y,+m[2]-1,+(m[3]||1));};
 const todayD=()=>pd(S.p.today)||new Date();
@@ -464,15 +466,15 @@ function mkPA(o,PJ){
   return {bal:o.sg.bal,wd:o.sg.wd,sp:o.sg.sp,end:o.sg.end,label:'建議線（固定金額）',core:o.sg.core,A:o.sg.A};}
 function prOf(o,PA,y){const b=PA.bal[y];if(!(b>0))return 0;return (S.p.mode==='pct'?PA.wd[y]:PA.wd[y]-o.mort(y))/b*100;}
 function calc(){
-  const P=S.p,p={};for(const k in P)p[k]=+P[k];p.birthYear=1975;if(!(p.cap>0))p.cap=999;p.mode=P.mode;p.stages=S.stages;
+  const P=S.p,p={};for(const k in P)p[k]=+P[k];p.birthYear=BY();if(!(p.cap>0))p.cap=999;p.mode=P.mode;p.stages=S.stages;
   p.items=planItems();
   const o=model(p);O=o;const PJ=project(o);O.pj=PJ;const PA=mkPA(o,PJ);O.PA=PA;const H=+P.happy||1.1,R=o.R;
   const UV=(v,y)=>S.p.view==='today'?v/o.I(y):v;window.__UV=UV;
   $('bigA').innerHTML=fmt(UV(o.sg.A,R))+'<small> 萬</small>';$('flA').textContent=fmt(UV(o.fl.A,R))+' 萬';$('hpA').textContent=fmt(UV(o.sg.A*H,R))+' 萬';$('t12').textContent=fmt(UV(o.sg.T12,R))+' 萬';
-  const rows=[];for(let y=2026;y<R;y++)rows.push({lab:y+'/12',age:y-1975,f:o.fl.vals[y],s:o.sg.vals[y]});
-  rows.push({lab:R+'/7/31',age:R-1975,f:o.fl.A,s:o.sg.A,key:1});
+  const rows=[];for(let y=2026;y<R;y++)rows.push({lab:y+'/12',age:y-BY(),f:o.fl.vals[y],s:o.sg.vals[y]});
+  rows.push({lab:R+'/7/31',age:R-BY(),f:o.fl.A,s:o.sg.A,key:1});
   const ry=r=>r.key?R:parseInt(r.lab);const pjv=r=>{if(!PJ)return '—';const v=r.key?PJ.A:PJ.vals[parseInt(r.lab)];return v==null?'—':fmt(UV(v,ry(r)))};
-  $('tbl').innerHTML='<thead><tr><th>年底</th><th>年齡</th><th>🛡 地板線</th><th>⭐ 建議線</th><th>😊 愉快線</th><th>📈 預估（照目前進度）</th></tr></thead><tbody>'+rows.map(r=>`<tr class="${r.key?'key':''}"><td>${r.lab}</td><td>${r.age}</td><td>${fmt(UV(r.f,ry(r)))}</td><td class="s">${fmt(UV(r.s,ry(r)))}</td><td>${fmt(UV(r.s*H,ry(r)))}</td><td style="color:var(--amber)">${pjv(r)}</td></tr>`).join('')+`<tr><td>${R}/12 含一次金</td><td>${R-1975}</td><td>${fmt(UV(o.fl.T12,R))}</td><td class="s">${fmt(UV(o.sg.T12,R))}</td><td>${fmt(UV(o.T12of(o.sg.A*H),R))}</td><td style="color:var(--amber)">${PJ?fmt(UV(PJ.T12,R)):'—'}</td></tr></tbody>`;
+  $('tbl').innerHTML='<thead><tr><th>年底</th><th>年齡</th><th>🛡 地板線</th><th>⭐ 建議線</th><th>😊 愉快線</th><th>📈 預估（照目前進度）</th></tr></thead><tbody>'+rows.map(r=>`<tr class="${r.key?'key':''}"><td>${r.lab}</td><td>${r.age}</td><td>${fmt(UV(r.f,ry(r)))}</td><td class="s">${fmt(UV(r.s,ry(r)))}</td><td>${fmt(UV(r.s*H,ry(r)))}</td><td style="color:var(--amber)">${pjv(r)}</td></tr>`).join('')+`<tr><td>${R}/12 含一次金</td><td>${R-BY()}</td><td>${fmt(UV(o.fl.T12,R))}</td><td class="s">${fmt(UV(o.sg.T12,R))}</td><td>${fmt(UV(o.T12of(o.sg.A*H),R))}</td><td style="color:var(--amber)">${PJ?fmt(UV(PJ.T12,R)):'—'}</td></tr></tbody>`;
   execRender(o,PJ);if(window.__ext)window.__ext(o,PJ);
   const sy=yearOf(P.snapDate)||2026,z=zone(+P.snapNet,sy);
   $('status').innerHTML=z?`<span class="tag" style="background:${z.c};color:#fff">${z.t}</span><p style="margin-top:8px">${esc(P.snapDate)} 淨資產 <b>${fmt(UV(+P.snapNet,sy))} 萬</b>，對照 ${sy}/12 建議線 ${fmt(UV(z.sg,sy))} 萬，${+P.snapNet>=z.sg?'多':'少'} ${fmt(UV(Math.abs(P.snapNet-z.sg),sy))} 萬。</p><p class="note">護欄：如果 12/31 還在這一區，下一年體驗金 ×${esc(z.m)}，也就是約 ${fmt(P.exp*z.m)} 萬（今日價值）。</p>`:'<span class="note">填入目前淨資產，就會顯示你落在哪一區。</span>';
@@ -480,8 +482,8 @@ function calc(){
   // records table
   $('recTbl').innerHTML=S.recs.length?'<thead><tr><th>日期</th><th>淨資產</th><th>當年建議線</th><th>差距</th><th>區間</th><th>體驗金倍數</th></tr></thead><tbody>'+S.recs.map(r=>{const zz=zone(+r.net,yearOf(r.date));return `<tr><td>${esc(r.date)}</td><td>${fmt(+r.net)}</td><td>${zz?fmt(zz.sg):'—'}</td><td>${zz?(r.net>=zz.sg?'+':'−')+fmt(Math.abs(r.net-zz.sg)):'—'}</td><td>${zz?zz.t:'—'}</td><td>${zz?'×'+esc(zz.m):'—'}</td></tr>`}).join('')+'</tbody>':'';
   // checks
-  const y1=R+1,pr=y=>prOf(o,PA,y);let capY=y1;for(let y=y1;y<=Math.min(o.endY,1975+p.capAge);y++)if(pr(y)>pr(capY))capY=y;
-  const chk=[[`${R} 年總花費（名目）`,fmt(p.s1*o.I(R))+' 萬'],[`${y1} 年從投資提領`,fmt(PA.wd[y1])+' 萬'],[`${1975+66} 年從投資提領（進入 66 歲）`,fmt(PA.wd[1975+66])+' 萬'],[`${1975+76} 年從投資提領（進入 76 歲）`,fmt(PA.wd[1975+76])+' 萬'],
+  const y1=R+1,pr=y=>prOf(o,PA,y);let capY=y1;for(let y=y1;y<=Math.min(o.endY,BY()+p.capAge);y++)if(pr(y)>pr(capY))capY=y;
+  const chk=[[`${R} 年總花費（名目）`,fmt(p.s1*o.I(R))+' 萬'],[`${y1} 年從投資提領`,fmt(PA.wd[y1])+' 萬'],[`${BY()+66} 年從投資提領（進入 66 歲）`,fmt(PA.wd[BY()+66])+' 萬'],[`${BY()+76} 年從投資提領（進入 76 歲）`,fmt(PA.wd[BY()+76])+' 萬'],
     [`建議線的生活核心資產（${y1} 年初）`,fmt(o.sg.core)+' 萬'],[`${y1} 年提領率`,pr(y1).toFixed(1)+'%'],[`${p.capAge} 歲以前提領率最高的一年（${capY}）`,pr(capY).toFixed(1)+'%'],
     [`護城河（${R} 名目）`,fmt(o.moatN)+' 萬'],[`長照基金（${R} 名目）`,fmt(o.ltcN)+' 萬'],[`退休後一次性支出（折現到 ${y1} 年初）`,fmt(o.pvPost)+' 萬'],
     ['退休當年的一次性支出＋8～12 月缺口',fmt(o.inR)+' ＋ '+fmt(o.gap5)+' 萬'],[`${PA.label}：${p.endAge} 歲時的生活核心資產`,fmt(PA.bal[o.endY])+' 萬（約今日 '+fmt(PA.bal[o.endY]/o.I(o.endY))+' 萬）'],
@@ -490,15 +492,15 @@ function calc(){
   $('postTitle').textContent='退休後逐年：我每年能花多少、帳戶怎麼變（'+PA.label+'）｜單位：'+(S.p.view==='today'?`今日價值（${S.p.baseYear||2026} 年的錢）`:'名目（帳面金額）')+'，萬元';
   document.querySelectorAll('.pctOnly').forEach(e=>e.style.display=S.p.mode==='pct'?'':'none');
   if(S.p.mode==='pct'){$('pctStart').value=S.p.pctStart||'sg';$('pctCustom').value=S.p.pctCustom;$('pctCustomWrap').style.display=(S.p.pctStart==='custom')?'':'none';
-    const avg=(a0,a1)=>{let t=0,n=0;for(let y=R+1;y<=o.endY;y++){const a=y-1975;if(a>=a0&&a<=a1){t+=PA.sp[y]/o.I(y);n++;}}return n?t/n:NaN};
-    const mins=(a0,a1)=>{let mn=Infinity;for(let y=R+1;y<=o.endY;y++){const a=y-1975;if(a>=a0&&a<=a1)mn=Math.min(mn,PA.sp[y]/o.I(y));}return mn};
+    const avg=(a0,a1)=>{let t=0,n=0;for(let y=R+1;y<=o.endY;y++){const a=y-BY();if(a>=a0&&a<=a1){t+=PA.sp[y]/o.I(y);n++;}}return n?t/n:NaN};
+    const mins=(a0,a1)=>{let mn=Infinity;for(let y=R+1;y<=o.endY;y++){const a=y-BY();if(a>=a0&&a<=a1)mn=Math.min(mn,PA.sp[y]/o.I(y));}return mn};
     const rowsC=[['58～65 歲',58,65,+P.s1],['66～75 歲',66,75,+P.s2],[`76～${P.endAge} 歲`,76,999,+P.s3]].map(([l,a0,a1,want])=>{const g=avg(a0,a1),ok=g>=want-0.5;return `<tr><td>${l}</td><td>${fmt(want)}</td><td style="color:${ok?'var(--green)':'var(--amber)'};font-weight:700">${fmt(g)} ${ok?'✅':'⚠️'}</td><td>${fmt(mins(a0,a1))}</td></tr>`}).join('');
     const left=PA.end/o.I(o.endY+1)+ +P.moat;
     $('pctCmp').innerHTML='<thead><tr><th>階段</th><th>你想花（固定金額設定）</th><th>這個比例實際能花（平均）</th><th>最少的一年</th></tr></thead><tbody>'+rowsC+`</tbody>`;
     $('pctLeft').textContent=`${P.endAge} 歲後留下（含護城河）約 ${fmt(left)} 萬（今日價值）。金額都是今日價值。`;}
   const tv=S.p.view==='today',dv=y=>tv?o.I(y):1;
   const showL=+P.ltcFund>0,showC=+P.ltcCost>0,showP=+P.careAmt>0;
-  let rowsP='';for(let y=R+1;y<=o.endY;y++){const a=y-1975,ref=a<=p.capAge?(+P.cap>0?P.cap:0):(a<=75?P.ref2:P.ref3),r=pr(y),hot=ref&&r>ref,ce=(PA.bal[y]-PA.wd[y])*(1+p.ret/100),re=o.reserveEnd(y);
+  let rowsP='';for(let y=R+1;y<=o.endY;y++){const a=y-BY(),ref=a<=p.capAge?(+P.cap>0?P.cap:0):(a<=75?P.ref2:P.ref3),r=pr(y),hot=ref&&r>ref,ce=(PA.bal[y]-PA.wd[y])*(1+p.ret/100),re=o.reserveEnd(y);
     rowsP+=`<tr><td>${a}</td><td>${y}</td><td>${fmt((PA.bal[y]+o.reserve(y))/dv(y))}</td><td>${fmt(PA.bal[y]/dv(y))}</td><td class="s" style="${S.p.mode==='pct'&&PA.sp[y]/o.I(y)<(+P.minSpend||0)?'color:var(--red)':''}">${fmt(PA.sp[y]/dv(y))}</td><td>${fmt(o.pen(y)/dv(y))}</td><td>${fmt(o.mort(y)/dv(y))}</td>${showP?`<td>${fmt(o.care(y)/dv(y))}</td>`:''}${showC?`<td>${fmt(o.ltcS(y)/dv(y))}</td>`:''}<td>${fmt(PA.wd[y]/dv(y))}</td><td style="${hot?'color:var(--red);font-weight:700':''}">${r.toFixed(1)}%</td><td>${fmt(ce/dv(y))}</td><td>${o.oneY(y)?fmt(o.oneY(y)/dv(y)):'—'}</td><td>${fmt(re/dv(y))}</td><td class="s">${fmt((ce+re)/dv(y))}</td>${showL?`<td>${fmt((o.bucketEnd[y]||0)/dv(y))}</td>`:''}</tr>`;}
   $('post').innerHTML='<thead><tr><th>年齡</th><th>年份</th><th>年初<br>帳戶總額</th><th>①年初<br>核心資產</th><th>②當年<br>能花的錢</th><th>③月退</th><th>④房貸</th>'+(showP?'<th>爸媽<br>看護</th>':'')+(showC?'<th>⑤長照<br>基金不足</th>':'')+'<th>⑥從投資<br>提領</th><th>提領率</th><th>⑦年底<br>核心資產</th><th>⑧一次性<br>支出</th><th>⑨年底<br>預留款</th><th>⑩年底<br>帳戶總額</th>'+(showL?'<th>年底<br>長照基金</th>':'')+'</tr></thead><tbody>'+rowsP+'</tbody>';
   draw();
@@ -506,9 +508,9 @@ function calc(){
 
 function execRender(o,PJ){
   const P=S.p,T=todayD(),R=o.R,H=+P.happy||1.1;
-  let mo=(T.getFullYear()-1975)*12+(T.getMonth()-2);if(T.getDate()<22)mo--;const ay=Math.floor(mo/12),am=mo%12;
+  const bd=BD();let mo=(T.getFullYear()-BY())*12+(T.getMonth()-(bd?bd.getMonth():0));if(T.getDate()<(bd?bd.getDate():1))mo--;const ay=Math.floor(mo/12),am=mo%12;
   const RD=new Date(R,6,31),days=Math.max(0,Math.round((RD-T)/864e5));let rm=(R-T.getFullYear())*12+(6-T.getMonth());if(T.getDate()>31)rm--;rm=Math.max(0,rm);
-  const txt=`今天 <b>${ymd(T)}</b>｜<b>${ay} 歲 ${am} 個月</b>｜距離退休（${R}/7/31）還有 <b>${Math.floor(rm/12)} 年 ${rm%12} 個月</b>（${days.toLocaleString('en-US')} 天）`;
+  const txt=`今天 <b>${ymd(T)}</b>｜<b>${bd?`${ay} 歲 ${am} 個月`:'請先在「目前位置」填生日'}</b>｜距離退休（${R}/7/31）還有 <b>${Math.floor(rm/12)} 年 ${rm%12} 個月</b>（${days.toLocaleString('en-US')} 天）`;
   $('today').innerHTML=txt;$('todayInfo').innerHTML=txt;
   if(PJ){const d=PJ.A-o.sg.A,z=PJ.A>=o.sg.A*H?'會超過愉快線':PJ.A>=o.sg.A?'會在建議線以上':PJ.A>=o.fl.A?'會在地板線和建議線之間':'會低於地板線';
     $('proj').innerHTML=`📈 照目前進度（淨資產 ${fmt(window.__UV(+P.snapNet,yearOf(P.snapDate)||todayD().getFullYear()))} 萬、每月定投、每年體驗金、報酬 ${esc(P.ret)}%），${R}/7/31 預估 <b>${fmt(window.__UV(PJ.A,R))} 萬</b>，比建議線${d>=0?'多':'少'} <b>${fmt(window.__UV(Math.abs(d),R))} 萬</b>，${z}。`;}
@@ -582,13 +584,13 @@ window.onFbLogin=()=>pull(false).then(()=>push());
 $('fbPush').onclick=()=>{S.updatedAt=Date.now();local();push();};
 const copy=async(txt,el)=>{try{await navigator.clipboard.writeText(txt);$(el).textContent='已複製';}catch(e){$(el).textContent='瀏覽器不允許複製';}};
 $('cpJson').onclick=()=>copy(JSON.stringify(S,null,1),'msg2');
-$('reset').onclick=()=>{S.p={...clone(DEF_P),snapDate:S.p.snapDate,snapNet:S.p.snapNet};S.items=clone(DEF_ITEMS);fill();calc();touch();$('msg2').textContent='參數已恢復預設（策略文字與紀錄保留）';};
+$('reset').onclick=()=>{if(!confirm('恢復預設會把參數換成範本數字，你自己設定的參數會被蓋掉（雲端也會跟著更新）。確定嗎？'))return;const _b=S.p.birth;S.p={...clone(DEF_P),snapDate:S.p.snapDate,snapNet:S.p.snapNet,birth:_b};S.items=clone(DEF_ITEMS);fill();calc();touch();$('msg2').textContent='參數已恢復預設（策略文字與紀錄保留）';};
 $('imp').onclick=()=>{try{const c=JSON.parse($('impTxt').value);if(!c.p)throw 0;S=c;norm();fill();calc();touch();$('msg2').textContent='已還原';}catch(e){$('msg2').textContent='JSON 格式不對';}};
 // ---------- export ----------
 function rep(){
   const o=O,PA=O.PA,P=S.p,H=+P.happy||1.1,R=o.R,y1=R+1;
   const pr=y=>prOf(o,PA,y);
-  const params=[['A','退休生效日',`${P.retireYear}/7/31（${P.retireYear-1975} 歲）`],['A','一次金',`${P.lump} 萬，退休當年 8 月入帳，全數投入投資帳戶`],['A','月退',`每月 ${P.pension} 元（每年 ${(P.pension*12/1e4).toFixed(1)} 萬），每年調整 ${P.penAdj}%`],
+  const params=[['A','退休生效日',`${P.retireYear}/7/31（${P.retireYear-BY()} 歲）`],['A','一次金',`${P.lump} 萬，退休當年 8 月入帳，全數投入投資帳戶`],['A','月退',`每月 ${P.pension} 元（每年 ${(P.pension*12/1e4).toFixed(1)} 萬），每年調整 ${P.penAdj}%`],
    ['A','退休後房貸',`每年 ${P.mort} 萬（名目），到 ${P.mortEnd} 年底`],['A','退休前生活費與房貸','由薪水支付，不動用投資帳戶'],['A','目前位置',`${P.snapDate} 淨資產 ${P.snapNet} 萬`],
    ['B','58～65 歲每年總花費',`${P.s1} 萬（今日價值）`],['B','66～75 歲每年總花費',`${P.s2} 萬（今日價值）`],['B',`76～${P.endAge} 歲每年總花費`,`${P.s3} 萬（今日價值）`],
    ['B','通膨',`每年 ${P.inf}%，幣值基準年 ${P.baseYear||2026}（今日價值＝${P.baseYear||2026} 年的錢）`],['B','投資報酬（名目）',`每年 ${P.ret}%`],['B','護城河',`${P.moat} 萬（今日價值），一直不動`],
@@ -599,10 +601,10 @@ function rep(){
    ['B','100 歲想留下',`${P.leftAt100} 萬（今日價值，含護城河）`],['B','提領率警示',`${P.capAge} 歲以前警示線 ${+P.cap>0?P.cap+'%':'不設'}；66～75 歲參考 ${P.ref2}%；76 歲以後參考 ${P.ref3}%；試算到 ${P.endAge} 歲（只做警示，不影響目標）`],
    ['B','愉快線',`建議線 × ${P.happy}`],['B','年度護欄',`愉快線以上 ×${P.gHi}；建議～愉快 ×${P.gMid}；地板～建議 ×${P.gLo}；地板以下 ×${P.gFl}（乘在下一年體驗金）`]];
   const items=S.items.map(i=>[i.name,+i.amt,String(i.year)]);
-  const pj=o.pj,pv=v=>v==null?'—':v;const lines=[];for(let y=2026;y<R;y++)lines.push([y+'/12',y-1975,o.fl.vals[y],o.sg.vals[y],o.sg.vals[y]*H,pv(pj&&pj.vals[y])]);
-  lines.push([R+'/7/31',R-1975,o.fl.A,o.sg.A,o.sg.A*H,pv(pj&&pj.A)]);lines.push([R+'/12 含一次金',R-1975,o.fl.T12,o.sg.T12,o.T12of(o.sg.A*H),pv(pj&&pj.T12)]);
-  const post=[];for(let y=y1;y<=o.endY;y++){const d=o.I(y);const ce=(PA.bal[y]-PA.wd[y])*(1+p1r()),re=o.reserveEnd(y);post.push([y-1975,y,PA.bal[y],PA.sp[y],o.pen(y),o.mort(y),o.ltcS(y),PA.wd[y],pr(y),o.bucketEnd[y]||0,ce,PA.bal[y]/d,PA.sp[y]/d,o.oneY(y),re,ce+re,PA.bal[y]+o.reserve(y)]);}
-  const chk=[[`${R} 年總花費（名目）`,p1(P.s1*o.I(R))],[`${y1} 年從投資提領`,p1(PA.wd[y1])],[`${1975+66} 年從投資提領`,p1(PA.wd[1975+66])],[`${1975+76} 年從投資提領`,p1(PA.wd[1975+76])],
+  const pj=o.pj,pv=v=>v==null?'—':v;const lines=[];for(let y=2026;y<R;y++)lines.push([y+'/12',y-BY(),o.fl.vals[y],o.sg.vals[y],o.sg.vals[y]*H,pv(pj&&pj.vals[y])]);
+  lines.push([R+'/7/31',R-BY(),o.fl.A,o.sg.A,o.sg.A*H,pv(pj&&pj.A)]);lines.push([R+'/12 含一次金',R-BY(),o.fl.T12,o.sg.T12,o.T12of(o.sg.A*H),pv(pj&&pj.T12)]);
+  const post=[];for(let y=y1;y<=o.endY;y++){const d=o.I(y);const ce=(PA.bal[y]-PA.wd[y])*(1+p1r()),re=o.reserveEnd(y);post.push([y-BY(),y,PA.bal[y],PA.sp[y],o.pen(y),o.mort(y),o.ltcS(y),PA.wd[y],pr(y),o.bucketEnd[y]||0,ce,PA.bal[y]/d,PA.sp[y]/d,o.oneY(y),re,ce+re,PA.bal[y]+o.reserve(y)]);}
+  const chk=[[`${R} 年總花費（名目）`,p1(P.s1*o.I(R))],[`${y1} 年從投資提領`,p1(PA.wd[y1])],[`${BY()+66} 年從投資提領`,p1(PA.wd[BY()+66])],[`${BY()+76} 年從投資提領`,p1(PA.wd[BY()+76])],
    [`建議線生活核心資產（${y1} 年初）`,p1(o.sg.core)],[`${y1} 年提領率`,pr(y1).toFixed(1)+'%'],[`護城河（${R} 名目）`,p1(o.moatN)],[`長照基金（${R} 名目）`,p1(o.ltcN)],
    [`退休後一次性支出（折現到 ${y1} 年初）`,p1(o.pvPost)],['退休當年一次性支出',p1(o.inR)],['退休當年 8～12 月缺口',p1(o.gap5)],[`建議線 ${P.endAge} 歲時生活核心資產`,p1(PA.bal[o.endY])],[`建議線 ${P.endAge} 歲後留下（含護城河）`,(()=>{const t=PA.end/o.I(o.endY+1)+ +P.moat;return fmt(t)+' 萬（今日價值）≈ '+fmt(t*o.I(o.endY+1))+` 萬（${o.endY+1} 年帳面）`})()]];
   const recs=S.recs.map(r=>{const z=zone(+r.net,yearOf(r.date));return [r.date,+r.net,z?z.sg:'',z?z.t:'',z?'×'+z.m:'',r.note||'']});
@@ -715,7 +717,7 @@ function life(o,PJ){
   const recs=years.map(y=>{const rr=S.recs.filter(x=>yearOf(x.date)==y).sort((a,b)=>String(a.date)<String(b.date)?1:-1)[0];return rr?+rr.net:null;});
   const Ul=(arr)=>arr.map((v,i)=>v==null?null:(S.p.view==='today'?v/o.I(years[i]):v));
   const sgU=Ul(sg),flU=Ul(fl),hpU=Ul(hp),pjU=Ul(pj),rcU=Ul(recs);
-  const labels=years.map(y=>`${y}（${y-1975}歲）`);
+  const labels=years.map(y=>`${y}（${y-BY()}歲）`);
   const ds=[{label:'⭐ 建議線',data:sgU,borderColor:'#0B1D36',borderWidth:3,pointRadius:0,tension:.2},{label:'🛡 地板線',data:flU,borderColor:'#94a3b8',borderWidth:2,pointRadius:0,tension:.2},{label:'😊 愉快線（退休前）',data:hpU,borderColor:'#16a34a',borderWidth:2,pointRadius:0,tension:.2},{label:'📈 照目前進度',data:pjU,borderColor:'#f59e0b',borderDash:[6,5],borderWidth:2,pointRadius:0,tension:.2},{label:'● 年度紀錄',data:rcU,borderColor:'#be123c',backgroundColor:'#be123c',showLine:false,pointRadius:5}];
   if(lifeC){lifeC.data.labels=labels;lifeC.data.datasets.forEach((d,i)=>d.data=ds[i].data);lifeC.update('none');}
   else lifeC=new Chart($('lifeChart'),{type:'line',data:{labels,datasets:ds},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{labels:{boxWidth:14,font:{size:13,weight:'600'}}},tooltip:{callbacks:{label:c=>c.raw==null?null:`${c.dataset.label}：${fmt(c.raw)} 萬`}}},scales:{y:{ticks:{font:{size:13},callback:v=>fmt(v)}},x:{ticks:{font:{size:12},maxRotation:0,autoSkip:true,maxTicksLimit:12}}}}});
@@ -749,8 +751,8 @@ const GLOSS=[
 ['終點和今年進度','三條線有兩組數字：右上方大字那組是「退休日」的終點目標；下方四張卡片和水位條是「今年 12/31」該達到的進度，用來和目前淨資產比較。體驗金、定投只影響進度線，不影響終點。',['終點','今年進度','進度線']],
 ['照目前進度（預估路徑）','從目前淨資產出發，照每月定投、每年體驗金、還沒花的一次性支出和報酬率，往後推算每年年底大約會有多少。',['預估','照目前進度']],
 ['自有資產','投資帳戶裡自己存的錢，不含一次金。退休前的三條線都用它。',['自有資產']],
-['一次金','兼領月退時，退休那年 8 月一次領到的退休金（383.7 萬），全數投入投資帳戶。',['一次金']],
-['月退','兼領月退時每月領的退休金（28,001 元），保守假設不調整，所以購買力每年被通膨吃掉。',['月退']],
+['一次金','兼領月退時，退休那年 8 月一次領到的退休金，全數投入投資帳戶。',['一次金']],
+['月退','兼領月退時每月領的退休金，保守假設不調整，所以購買力每年被通膨吃掉。',['月退']],
 ['今日價值','用 2026 年的錢來衡量。花費、一次性支出、護城河都填今日價值，看板會自動乘上通膨。',['今日價值']],
 ['今日價值和名目不能直接比','同一筆錢，2034 年的 4,368 萬（名目）約等於今日的 3,728 萬。比較數字前，先看單位是今日價值還是名目。',['不能直接']],
 ['幣值基準年','「今日價值」是哪一年的錢。預設 2026 年；每年 12/31 檢視完按「換到新年度幣值」，今日價值參數會自動乘上通膨，購買力不變。',['幣值基準','基準年']],
