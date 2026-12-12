@@ -7,6 +7,37 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/chartjs-plugin-datalabels/2.2.0/chartjs-plugin-datalabels.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script type="module">
+// ── 【Google 登入】只負責取得登入證明（ID token），資料讀寫仍用原本的網址方式 ──
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+const FB_API_KEY = 'AIzaSyA14V-la0ckvuv12gYkmLKpykIGW5ELdBA';   // ← 把 Firebase 專案設定裡的 apiKey 貼在這裡（這把金鑰本來就是公開用的）
+let _ready; const ready = new Promise(r => _ready = r);
+window.fbUser = null;
+// 取得登入證明；還沒登入就回傳空字串（等於沒帶證明）
+window.fbToken = async () => { await ready; return window.fbUser ? await window.fbUser.getIdToken() : ''; };
+if (FB_API_KEY.startsWith('請')) {
+  _ready();
+  window.fbLogin = () => alert('還沒貼上 apiKey，Google 登入尚未啟用');
+} else {
+  const auth = getAuth(initializeApp({ apiKey: FB_API_KEY, authDomain: 'invest-23f8e.firebaseapp.com', projectId: 'invest-23f8e', databaseURL: 'https://invest-23f8e-default-rtdb.firebaseio.com' }));
+  let first = true;
+  onAuthStateChanged(auth, u => {
+    window.fbUser = u;
+    const b = document.getElementById('btnLogin');
+    if (b) { b.textContent = u ? '✓ 已登入' : '🔑 登入'; b.title = u ? ('已登入：' + u.email + '（點一下可登出）') : '用 Google 登入才能讀寫雲端資料'; }
+    _ready();
+    // 開頁後才登入：重新從雲端載入資料
+    if (!first && u && typeof window.onFbLogin === 'function') window.onFbLogin();
+    first = false;
+  });
+  window.fbLogin = async () => {
+    if (window.fbUser) { if (confirm('要登出 Google 嗎？')) await signOut(auth); return; }
+    try { await signInWithPopup(auth, new GoogleAuthProvider()); }
+    catch (e) { alert('登入失敗：' + (e.code || e.message)); }
+  };
+}
+</script>
 <style>
 :root{
   --bg:#0d0f1a;--bg2:#13162a;--bg3:#1a1e35;--card:#181c30;
@@ -294,6 +325,7 @@ body{background:var(--bg);color:var(--text);font-family:-apple-system,'Segoe UI'
     <button class="btn btn-ghost" onclick="openManagePortfolio()">組合管理</button>
     <button class="btn btn-ghost" onclick="openReportModal()" title="匯出PDF報告">📄 報告</button>
     <button class="btn btn-ghost" id="privacyBtn" onclick="togglePrivacy()" title="隱藏金額數字">🙈</button>
+    <button class="btn btn-ghost" id="btnLogin" onclick="window.fbLogin&&window.fbLogin()" title="用 Google 登入才能讀寫雲端資料">🔑 登入</button>
     <button class="btn btn-ghost" onclick="openSettings()">⚙</button>
   </div>
 </div>
@@ -845,6 +877,14 @@ var _fbLoading = false;
 // 避免本機空白/讀取失敗時，用錯誤資料覆蓋雲端正本。
 var _fbLoadedOk = false;
 
+// 【Google 登入】組出 Firebase 網址，登入後自動附上登入證明（?auth=…）
+async function fbURL(path){
+  let t=''; try{ t = window.fbToken ? await window.fbToken() : ''; }catch(e){ console.warn('取得登入證明失敗',e); }
+  return DB.settings.firebaseUrl + path + '.json' + (t ? '?auth=' + encodeURIComponent(t) : '');
+}
+// 開頁後才登入 → 重新從雲端載入（載入成功才會解開寫入保護鎖）
+window.onFbLogin = ()=>fbLoad();
+
 function saveDB(){
   try{ localStorage.setItem('inv_dashboard', JSON.stringify(DB)); }catch(e){}
   if(!DB.settings.firebaseUrl) return;          // 未設定雲端 → 只存本機
@@ -890,7 +930,7 @@ async function fbSave(){
     // Firebase 不允許 key 含有 . $ # [ ] /
     // 解法：把整個 DB 包在一個 "d" 欄位裡存成字串，避免 Firebase 解析內部 key
     const payload = JSON.stringify({ d: JSON.stringify(DB) });
-    const r = await fetch(DB.settings.firebaseUrl+'/data.json',{
+    const r = await fetch(await fbURL('/data'),{
       method:'PUT',
       headers:{'Content-Type':'application/json'},
       body: payload
@@ -904,7 +944,7 @@ async function fbBackup(){
   if(!DB.settings.firebaseUrl) return;
   try{
     const today = new Date().toISOString().slice(0,10);
-    const backupUrl = DB.settings.firebaseUrl + '/backup/' + today + '.json';
+    const backupUrl = await fbURL('/backup/' + today);
     const existing = await fetch(backupUrl);
     // 每天只備份一次，若今天已有備份就跳過
     if(existing.ok){ const d = await existing.json(); if(d) return; }
@@ -923,7 +963,7 @@ async function fbLoad(){
   _fbLoading = true;
   showStatus('從 Firebase 載入資料...');
   try{
-    const r = await fetch(DB.settings.firebaseUrl+'/data.json');
+    const r = await fetch(await fbURL('/data'));
     if(r.ok){
       _fbLoadedOk = true;   // 【解鎖】確認能正常連上並讀取雲端，之後才允許寫入
       const raw = await r.json();
@@ -974,7 +1014,7 @@ async function fbLoad(){
   finally{
     _fbLoading = false;
     renderAll();
-    showStatus('資料載入完成 ✓', 2000);
+    showStatus(_fbLoadedOk ? '資料載入完成 ✓' : '🔒 讀不到雲端資料（可能還沒登入），目前顯示本機資料，雲端不會被覆蓋', _fbLoadedOk ? 2000 : 6000);
     fbBackup();
   }
 }
@@ -1352,9 +1392,9 @@ function setPortCols(pid, cols){
   // 直接強制存兩處
   try{ localStorage.setItem('inv_dashboard', JSON.stringify(DB)); }catch(e){}
   if(DB.settings.firebaseUrl){
-    fetch(DB.settings.firebaseUrl+'/data.json',{
+    fbURL('/data').then(u=>fetch(u,{
       method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ d: JSON.stringify(DB) })
-    }).catch(e=>console.warn('setPortCols fbSave error',e));
+    })).catch(e=>console.warn('setPortCols fbSave error',e));
   }
 }
 
@@ -3393,11 +3433,11 @@ function saveTargets(){
   // 直接存 localStorage（立即）
   try{ localStorage.setItem('inv_dashboard', JSON.stringify(DB)); }catch(e){}
   if(DB.settings.firebaseUrl){
-    fetch(DB.settings.firebaseUrl+'/data.json',{
+    fbURL('/data').then(u=>fetch(u,{
       method:'PUT',
       headers:{'Content-Type':'application/json'},
       body: JSON.stringify({ d: JSON.stringify(DB) })
-    }).then(r=>{
+    })).then(r=>{
         if(r.ok) showStatus('✅ 目標比例已儲存到 Firebase',2500);
         else showStatus('⚠️ Firebase 儲存失敗（HTTP '+r.status+'）',4000);
       })

@@ -8,6 +8,37 @@
 <script>tailwind.config={theme:{extend:{fontFamily:{sans:['Inter','Noto Sans TC','sans-serif']},colors:{ocean:{950:'#071324',900:'#0B1D36',800:'#122B4D',700:'#1B3D6B',600:'#25538E'}}}}}</script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script type="module">
+// ── 【Google 登入】只負責取得登入證明（ID token），資料讀寫仍用原本的網址方式 ──
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+const FB_API_KEY = 'AIzaSyA14V-la0ckvuv12gYkmLKpykIGW5ELdBA';   // ← 把 Firebase 專案設定裡的 apiKey 貼在這裡（這把金鑰本來就是公開用的）
+let _ready; const ready = new Promise(r => _ready = r);
+window.fbUser = null;
+// 取得登入證明；還沒登入就回傳空字串（等於沒帶證明）
+window.fbToken = async () => { await ready; return window.fbUser ? await window.fbUser.getIdToken() : ''; };
+if (FB_API_KEY.startsWith('請')) {
+  _ready();
+  window.fbLogin = () => alert('還沒貼上 apiKey，Google 登入尚未啟用');
+} else {
+  const auth = getAuth(initializeApp({ apiKey: FB_API_KEY, authDomain: 'invest-23f8e.firebaseapp.com', projectId: 'invest-23f8e', databaseURL: 'https://invest-23f8e-default-rtdb.firebaseio.com' }));
+  let first = true;
+  onAuthStateChanged(auth, u => {
+    window.fbUser = u;
+    const b = document.getElementById('btnLogin');
+    if (b) { b.textContent = u ? '✓ 已登入' : '🔑 登入'; b.title = u ? ('已登入：' + u.email + '（點一下可登出）') : '用 Google 登入才能讀寫雲端資料'; }
+    _ready();
+    // 開頁後才登入：先拉雲端較新的版本，再上傳本機較新的變更
+    if (!first && u && typeof window.onFbLogin === 'function') window.onFbLogin();
+    first = false;
+  });
+  window.fbLogin = async () => {
+    if (window.fbUser) { if (confirm('要登出 Google 嗎？')) await signOut(auth); return; }
+    try { await signInWithPopup(auth, new GoogleAuthProvider()); }
+    catch (e) { alert('登入失敗：' + (e.code || e.message)); }
+  };
+}
+</script>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
 ::-webkit-scrollbar{width:6px;height:6px}::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:9999px}
@@ -79,6 +110,7 @@ table{font-size:15px}td{font-weight:500}thead th{font-size:13.5px}
     </div>
     <div class="flex flex-wrap items-center gap-2">
       <span class="text-[11px] text-slate-300 mr-1" id="sync">讀取中…</span>
+      <button id="btnLogin" class="btn" type="button" onclick="window.fbLogin&&window.fbLogin()" title="用 Google 登入才能讀寫雲端資料">🔑 登入</button>
       <div class="flex items-center gap-1"><span class="text-xs text-slate-300">單位</span><div class="flex rounded-xl overflow-hidden border border-ocean-600 text-xs"><button id="uNom" type="button" class="px-3 py-1.5">名目</button><button id="uToday" type="button" class="px-3 py-1.5">今日價值</button></div><span class="q" data-gk="單位總開關">?</span></div>
       <button id="toggleSide" class="lg:hidden btn" type="button">⚙️ 參數</button>
       <button id="hBackup" class="btn" type="button">💾 備份</button>
@@ -287,6 +319,8 @@ const defState=()=>({p:clone(DEF_P),items:clone(DEF_ITEMS),t:clone(DEF_T),recs:[
 let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!S||!S.p)S=defState();
 let FB;try{FB=localStorage.getItem(KEY+'-fb')}catch(e){} if(FB==null)FB=FB_DEFAULT;
+// 【Google 登入】組出 Firebase 網址，登入後自動附上登入證明（auth=…）
+const fbURL=async(path,q)=>{let t='';try{t=window.fbToken?await window.fbToken():''}catch(e){console.warn('取得登入證明失敗',e)}const qs=[q,t?'auth='+encodeURIComponent(t):''].filter(Boolean).join('&');return FB+path+'.json'+(qs?'?'+qs:'');};
 const norm=()=>{S.p={...DEF_P,...S.p};S.t={...DEF_T,...(S.t||{})};S.items=S.items||[];S.recs=S.recs||[];S.spends=S.spends||[];S.stages=S.stages||[{from:58,to:65,pct:7},{from:66,to:75,pct:5.5}];};norm();
 const $=id=>document.getElementById(id);
 const fmt=v=>isFinite(v)?Math.round(v).toLocaleString('en-US'):'—';
@@ -364,10 +398,10 @@ function touch(){S.updatedAt=Date.now();local();clearTimeout(timer);setSync('變
 async function push(){
   if(!FB){setSync('只存在本機（未設定雲端）');return;}
   try{
-    const r=await fetch(FB+'/retire/state.json',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(S)});
+    const r=await fetch(await fbURL('/retire/state'),{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(S)});
     if(!r.ok)throw new Error(r.status);
     setSync(`☁️ 已同步 <b>${stamp(S.updatedAt)}</b>`);
-    const day=new Date().toISOString().slice(0,10),bu=FB+'/retire/backup/'+day+'.json';
+    const day=new Date().toISOString().slice(0,10),bu=await fbURL('/retire/backup/'+day);
     const ex=await fetch(bu).then(x=>x.json()).catch(()=>1);
     if(ex===null)await fetch(bu,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(S)});
   }catch(e){setSync('⚠️ 雲端上傳失敗，已存在本機（'+esc(e.message)+'）');}
@@ -375,7 +409,7 @@ async function push(){
 async function pull(force){
   if(!FB){setSync('只存在本機（未設定雲端）');return;}
   try{
-    const r=await fetch(FB+'/retire/state.json');if(!r.ok)throw new Error(r.status);
+    const r=await fetch(await fbURL('/retire/state'));if(!r.ok)throw new Error(r.status);
     const c=await r.json();
     if(c&&c.p&&(force||!S.updatedAt||(c.updatedAt||0)>S.updatedAt)){S=c;norm();local();fill();calc();setSync(`☁️ 已載入雲端版本 <b>${stamp(S.updatedAt)}</b>`);}
     else if(!c){setSync('雲端還沒有資料，第一次修改後會自動上傳');}
@@ -542,6 +576,8 @@ $('addRec').onclick=()=>{const d=new Date();S.recs.push({date:`${d.getFullYear()
 $('recNow').onclick=()=>{S.recs.push({date:S.p.snapDate,net:+S.p.snapNet,note:'快照'});fill();calc();touch();};
 $('fbSave').onclick=()=>{FB=$('fbUrl').value.trim().replace(/\/+$/,'');try{localStorage.setItem(KEY+'-fb',FB)}catch(e){}pull(false).then(()=>push());};
 $('fbPull').onclick=()=>pull(true);
+// 開頁後才登入 → 先拉雲端較新的版本，再上傳本機較新的變更（和「儲存網址並同步」同一套做法）
+window.onFbLogin=()=>pull(false).then(()=>push());
 
 $('fbPush').onclick=()=>{S.updatedAt=Date.now();local();push();};
 const copy=async(txt,el)=>{try{await navigator.clipboard.writeText(txt);$(el).textContent='已複製';}catch(e){$(el).textContent='瀏覽器不允許複製';}};
@@ -638,16 +674,16 @@ $('dlJson').onclick=()=>{dl(new Blob([JSON.stringify(S,null,1)],{type:'applicati
 $('upJson').onchange=e=>{const f=e.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{try{const c=JSON.parse(rd.result);if(!c.p)throw 0;S=c;norm();fill();calc();touch();$('msg2').textContent=`已從「${f.name}」還原`;}catch(x){$('msg2').textContent='這個檔案不是看板的備份檔';}};rd.readAsText(f);e.target.value='';};
 async function bkList(){
   if(!FB){$('bkTbl').innerHTML='';$('msg2').textContent='還沒設定雲端網址';return;}
-  try{const r=await fetch(FB+'/retire/backup.json?shallow=true');const j=await r.json();const ks=Object.keys(j||{}).sort().reverse();
+  try{const r=await fetch(await fbURL('/retire/backup','shallow=true'));const j=await r.json();const ks=Object.keys(j||{}).sort().reverse();
     $('bkTbl').innerHTML=ks.length?'<thead><tr><th>備份日期</th><th>動作</th></tr></thead><tbody>'+ks.map(k=>`<tr><td>${esc(k)}</td><td><button class="btn" type="button" data-bk="${esc(k)}">還原這一天</button> <button class="btn" type="button" data-bkdl="${esc(k)}">下載</button></td></tr>`).join('')+'</tbody>':'<tbody><tr><td>雲端還沒有備份</td></tr></tbody>';
   }catch(x){$('msg2').textContent='讀不到雲端備份清單';}
 }
 $('bkList').onclick=bkList;
 $('bkTbl').addEventListener('click',async e=>{const k=e.target.dataset.bk,kd=e.target.dataset.bkdl;
-  if(kd){try{const c=await fetch(FB+'/retire/backup/'+encodeURIComponent(kd)+'.json').then(r=>r.json());dl(new Blob([JSON.stringify(c,null,1)],{type:'application/json'}),`退休看板備份_${kd}.json`);}catch(x){$('msg2').textContent='下載失敗';}return;}
+  if(kd){try{const c=await fetch(await fbURL('/retire/backup/'+encodeURIComponent(kd))).then(r=>r.json());dl(new Blob([JSON.stringify(c,null,1)],{type:'application/json'}),`退休看板備份_${kd}.json`);}catch(x){$('msg2').textContent='下載失敗';}return;}
   if(!k)return;
-  try{const c=await fetch(FB+'/retire/backup/'+encodeURIComponent(k)+'.json').then(r=>r.json());if(!c||!c.p)throw 0;
-    const safe=new Date().toISOString().replace(/[:.]/g,'-');await fetch(FB+'/retire/backup/before-restore-'+safe+'.json',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(S)});
+  try{const c=await fetch(await fbURL('/retire/backup/'+encodeURIComponent(k))).then(r=>r.json());if(!c||!c.p)throw 0;
+    const safe=new Date().toISOString().replace(/[:.]/g,'-');await fetch(await fbURL('/retire/backup/before-restore-'+safe),{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(S)});
     S=c;norm();fill();calc();touch();$('msg2').textContent=`已還原到 ${k} 的版本（原本的資料已另存為 before-restore 備份）`;bkList();
   }catch(x){$('msg2').textContent='還原失敗';}});
 let lifeC=null;
