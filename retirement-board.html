@@ -579,7 +579,7 @@ $('recNow').onclick=()=>{S.recs.push({date:S.p.snapDate,net:+S.p.snapNet,note:'�
 $('fbSave').onclick=()=>{FB=$('fbUrl').value.trim().replace(/\/+$/,'');try{localStorage.setItem(KEY+'-fb',FB)}catch(e){}pull(false).then(()=>push());};
 $('fbPull').onclick=()=>pull(true);
 // 開頁後才登入 → 先拉雲端較新的版本，再上傳本機較新的變更（和「儲存網址並同步」同一套做法）
-window.onFbLogin=()=>pull(false).then(()=>push());
+window.onFbLogin=()=>pull(true);  // 登入後一律以雲端為準，不把這台的舊資料推上去
 
 $('fbPush').onclick=()=>{S.updatedAt=Date.now();local();push();};
 const copy=async(txt,el)=>{try{await navigator.clipboard.writeText(txt);$(el).textContent='已複製';}catch(e){$(el).textContent='瀏覽器不允許複製';}};
