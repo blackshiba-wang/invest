@@ -25,7 +25,9 @@ if (FB_API_KEY.startsWith('請')) {
   onAuthStateChanged(auth, u => {
     window.fbUser = u;
     const b = document.getElementById('btnLogin');
-    if (b) { b.textContent = u ? '✓ 已登入' : '🔑 登入'; b.title = u ? ('已登入：' + u.email + '（點一下可登出）') : '用 Google 登入才能讀寫雲端資料'; }
+    if (b) { b.textContent = u ? '✓ 已登入' : '🔑 登入'; b.title = u ? ('已登入：' + u.email + '（點一下可登出）') : '用 Google 登入才能讀寫雲端資料';
+      // 沒登入時按鈕變紅色，一眼就看得出來
+      b.style.background = u ? '' : '#7f1d1d'; b.style.color = u ? '' : '#fecaca'; b.style.borderColor = u ? '' : '#ef4444'; }
     _ready();
     // 開頁後才登入：重新從雲端載入資料
     if (!first && u && typeof window.onFbLogin === 'function') window.onFbLogin();
@@ -885,6 +887,17 @@ async function fbURL(path){
 // 開頁後才登入 → 重新從雲端載入（載入成功才會解開寫入保護鎖）
 window.onFbLogin = ()=>fbLoad();
 
+// 【登入閘門 2026/12/30】沒登入（或雲端還沒讀到）時，禁止任何修改資料的操作，
+// 避免資料只存在這台電腦、跟其他電腦的資料分岔。
+function cloudReady(){ return !DB.settings.firebaseUrl || (!!window.fbUser && _fbLoadedOk); }
+function requireLogin(){
+  if(cloudReady()) return true;
+  alert(window.fbUser
+    ? '⏳ 雲端資料還沒載入完成，請稍等幾秒再操作。\n（避免用舊資料覆蓋雲端）'
+    : '🔒 請先按右上角「🔑 登入」再操作。\n\n沒登入時，資料只會存在這台電腦：換電腦就看不到，登入後也會被雲端資料蓋掉。');
+  return false;
+}
+
 function saveDB(){
   try{ localStorage.setItem('inv_dashboard', JSON.stringify(DB)); }catch(e){}
   if(!DB.settings.firebaseUrl) return;          // 未設定雲端 → 只存本機
@@ -1391,7 +1404,7 @@ function setPortCols(pid, cols){
   DB.colConfig[pid]=cols;
   // 直接強制存兩處
   try{ localStorage.setItem('inv_dashboard', JSON.stringify(DB)); }catch(e){}
-  if(DB.settings.firebaseUrl){
+  if(DB.settings.firebaseUrl && _fbLoadedOk){   // 【保護鎖】雲端讀取成功後才寫入
     fbURL('/data').then(u=>fetch(u,{
       method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ d: JSON.stringify(DB) })
     })).catch(e=>console.warn('setPortCols fbSave error',e));
@@ -1950,6 +1963,7 @@ function openFireGoal(){
   openModal('fireGoalModal');
 }
 function saveFireGoal(){
+  if(!requireLogin())return;
   DB.settings.fireTarget = parseFloat(document.getElementById('fireTarget').value)||0;
   DB.settings.fireDate = document.getElementById('fireDate').value || '';
   saveDB();
@@ -2125,6 +2139,7 @@ function renderCalendarHeatmap(){
 
 // ── 手動標記今日颱風假 ────────────────────────────────────────
 function toggleManualHoliday(){
+  if(!requireLogin())return;
   const today = new Date().toISOString().slice(0,10);
   if(DB.settings.manualHolidayDate === today){
     DB.settings.manualHolidayDate = null; // 取消
@@ -3311,6 +3326,7 @@ function openModal(id){document.getElementById(id).classList.add('open');}
 function closeModal(id){document.getElementById(id).classList.remove('open');}
 
 function openAddTrade(mode,portId){
+  if(!requireLogin())return;
   document.getElementById('addTradeTitle').textContent='新增交易';
   document.getElementById('editTradeId').value='';
   document.getElementById('btnDeleteTrade').style.display='none';
@@ -3324,6 +3340,7 @@ function openAddTrade(mode,portId){
   openModal('addTradeModal');
 }
 function openEditTrade(id){
+  if(!requireLogin())return;
   const t=DB.trades.find(x=>x.id===id);if(!t)return;
   document.getElementById('addTradeTitle').textContent='編輯交易';
   document.getElementById('editTradeId').value=id;
@@ -3342,6 +3359,7 @@ function openEditTrade(id){
   openModal('addTradeModal');
 }
 function saveTrade(){
+  if(!requireLogin())return;
   const ticker=document.getElementById('tTicker').value.trim().toUpperCase();
   const name=document.getElementById('tName').value.trim();
   const portfolio=document.getElementById('tPortfolio').value;
@@ -3370,6 +3388,7 @@ function calcSellPnl(ticker,pid,shares,sellPrice){
   return(sellPrice-hs.cost)*shares*getRate(hs.currency);
 }
 function deleteTrade(){
+  if(!requireLogin())return;
   const id=document.getElementById('editTradeId').value;
   if(!id||!confirm('確定刪除此交易？'))return;
   DB.trades=DB.trades.filter(t=>t.id!==id);
@@ -3378,6 +3397,7 @@ function deleteTrade(){
 }
 
 function openTargetModal(pid){
+  if(!requireLogin())return;
   const p=DB.portfolios.find(x=>x.id===pid);
   if(!p)return;
   _editTargetPortId=pid;
@@ -3413,6 +3433,7 @@ function updateTargetSum(){
   if(el){el.textContent=sum.toFixed(1);el.style.color=Math.abs(sum-100)<0.1?'var(--green)':'var(--amber)';}
 }
 function saveTargets(){
+  if(!requireLogin())return;
   const pid=_editTargetPortId;
   const p=DB.portfolios.find(x=>x.id===pid);
   if(!p)return;
@@ -3432,7 +3453,7 @@ function saveTargets(){
   DB.portfolios=JSON.parse(JSON.stringify(DB.portfolios));
   // 直接存 localStorage（立即）
   try{ localStorage.setItem('inv_dashboard', JSON.stringify(DB)); }catch(e){}
-  if(DB.settings.firebaseUrl){
+  if(DB.settings.firebaseUrl && _fbLoadedOk){   // 【保護鎖】雲端讀取成功後才寫入
     fbURL('/data').then(u=>fetch(u,{
       method:'PUT',
       headers:{'Content-Type':'application/json'},
@@ -3450,6 +3471,7 @@ function saveTargets(){
 }
 
 function openManagePortfolio(){
+  if(!requireLogin())return;
   renderPortList();openModal('mgPortModal');
 }
 function renderPortList(){
@@ -3467,13 +3489,15 @@ function renderPortList(){
     </div>
   </div>`).join('');
 }
-function toggleIncluded(id,v){const p=DB.portfolios.find(x=>x.id===id);if(p){p.included=v;saveDB();renderAll();}}
+function toggleIncluded(id,v){if(!requireLogin()){renderPortList();return;}const p=DB.portfolios.find(x=>x.id===id);if(p){p.included=v;saveDB();renderAll();}}
 function delPort(id){
+  if(!requireLogin())return;
   DB.portfolios=DB.portfolios.filter(p=>p.id!==id);
   DB.trades=DB.trades.filter(t=>t.portfolio!==id);
   saveDB();renderPortList();renderAll();
 }
 function addPortfolio(){
+  if(!requireLogin())return;
   const id=document.getElementById('pId').value.trim().toUpperCase();
   const name=document.getElementById('pName').value.trim();
   const market=document.getElementById('pMarket').value;
@@ -3519,6 +3543,7 @@ function exportBackup(){
 }
 
 function restoreBackup(event){
+  if(!requireLogin()){event.target.value='';return;}
   const file = event.target.files[0];
   if(!file) return;
   const reader = new FileReader();
@@ -3562,6 +3587,7 @@ const HIST_IMPORT_COL_MAP = { 'A_台股組合':'A', 'B_美股組合':'B', 'C_媽
 const HIST_IMPORT_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 function importHistorySnapshotExcel(event){
+  if(!requireLogin()){event.target.value='';return;}
   const file = event.target.files[0];
   if(!file) return;
   const reader = new FileReader();
@@ -3681,6 +3707,7 @@ function populateHistDateSelect(){
   }).join('');
 }
 function deleteHistorySnapshot(){
+  if(!requireLogin())return;
   const sel = document.getElementById('sHistDate');
   const date = sel?.value;
   if(!date){ showStatus('沒有可刪除的快照',2000); return; }
